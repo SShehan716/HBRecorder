@@ -1,8 +1,8 @@
 {
   "app/build.gradle": {
-    "mtime": 1784130752.1463547,
-    "ast_hash": "88da5b9791714045ea5ac0169dad22a2",
-    "semantic_hash": "88da5b9791714045ea5ac0169dad22a2"
+    "mtime": 1784213365.3729684,
+    "ast_hash": "1658ef375cb1f4c905a8d616e75337d5",
+    "semantic_hash": ""
   },
   "app/release/output-metadata.json": {
     "mtime": 1752336241.9306903,
@@ -15,9 +15,9 @@
     "semantic_hash": "77c3923706165ac31d593bf5956842d7"
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/AdvancedSettingsFragment.java": {
-    "mtime": 1783962706.032216,
-    "ast_hash": "9df51663f1862718f13be770455c6de7",
-    "semantic_hash": "9df51663f1862718f13be770455c6de7"
+    "mtime": 1796789340.7420416,
+    "ast_hash": "c5d61cd39c932a600a4e5e435574dd1e",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/FloatingDockService.java": {
     "mtime": 1783960055.0775917,
@@ -30,14 +30,14 @@
     "semantic_hash": "81e4ad0edcb994c53402731faafbba87"
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/MainActivity.java": {
-    "mtime": 1783963647.985204,
-    "ast_hash": "3e0994694413b0e7e7e1aa4be438e85e",
-    "semantic_hash": "3e0994694413b0e7e7e1aa4be438e85e"
+    "mtime": 1796789198.0950925,
+    "ast_hash": "712511c66e205300460803a8b30816f8",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/MyApplication.java": {
-    "mtime": 1783932229.034657,
-    "ast_hash": "669f5b6740c9b1b050e554f12587a584",
-    "semantic_hash": "669f5b6740c9b1b050e554f12587a584"
+    "mtime": 1796789359.6055362,
+    "ast_hash": "0ebff60e3e1d54cb3f67d97985c2467a",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/PinManager.java": {
     "mtime": 1783932467.0331671,
@@ -45,9 +45,9 @@
     "semantic_hash": "1e8ae83fa4b45b957d52a24e6bfbbf69"
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/QuickSettingsFragment.java": {
-    "mtime": 1783932172.4013128,
-    "ast_hash": "fa593353c27584fbab864d2ba33a3f02",
-    "semantic_hash": "fa593353c27584fbab864d2ba33a3f02"
+    "mtime": 1796788594.7011366,
+    "ast_hash": "68baffff17d7ce33f28c4ce32299618d",
+    "semantic_hash": ""
   },
   "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/RecordingItem.java": {
     "mtime": 1783932563.9979327,
@@ -220,8 +220,8 @@
     "semantic_hash": "84dd9bde7bb0c316f5a417f89bb2a09b"
   },
   "CLAUDE.md": {
-    "mtime": 1784162258.9547832,
-    "ast_hash": "844fb5cdcd1a0aeb690c9f95d8ee98d5",
+    "mtime": 1796790115.0251944,
+    "ast_hash": "1e23aa7574b1f3376eae3b934c48f044",
     "semantic_hash": ""
   },
   "License.txt": {
@@ -245,8 +245,8 @@
     "semantic_hash": "65d51bbc9b23841548d9155d1883b287"
   },
   "privacy_policy.html": {
-    "mtime": 1784168176.393201,
-    "ast_hash": "dc8f3f286e4814a835a87710f721261b",
+    "mtime": 1784212249.1490867,
+    "ast_hash": "38fedbc613bcaab91bfd865f988c9272",
     "semantic_hash": ""
   },
   "app/src/main/ic_launcher-playstore.png": {
@@ -352,6 +352,21 @@
   ".artifacts/8eb64239-76ad-46d9-ac6d-340bae6aa34a/walkthrough.artifact.md": {
     "mtime": 1784165670.7244284,
     "ast_hash": "fa3939d10b3740b89dbd2d98045616ba",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/RecordTileService.java": {
+    "mtime": 1796789198.0944676,
+    "ast_hash": "ec655e144d297b89299d81e02f6a8bc5",
+    "semantic_hash": ""
+  },
+  "app/src/main/java/com/ss/Misty_Screen_Recoder_lite/RecordingSettings.java": {
+    "mtime": 1796789359.605002,
+    "ast_hash": "c0a669a1d30035fc29cd48ae6cb035a2",
+    "semantic_hash": ""
+  },
+  "app/src/test/java/com/ss/Misty_Screen_Recoder_lite/RecordingSettingsTest.java": {
+    "mtime": 1796790103.1440954,
+    "ast_hash": "729bb7c440c3ab7f47410de4156d99de",
     "semantic_hash": ""
   }
 }

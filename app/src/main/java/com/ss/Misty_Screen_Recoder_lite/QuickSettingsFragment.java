@@ -50,12 +50,18 @@ public class QuickSettingsFragment extends Fragment {
         sdChip = view.findViewById(R.id.sd_chip);
 
         hdChip.setChipIconVisible(false);
+        // Restore the saved quality before listeners attach, so it isn't re-picked every time
+        (RecordingSettings.isQuickHd(requireContext()) ? hdChip : sdChip).setChecked(true);
         setupListeners();
         loadAudioPreference();
     }
 
     private void setupListeners() {
         qualityChipGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            if (checkedId == View.NO_ID) return;
+            if (getContext() != null) {
+                RecordingSettings.setQuickHd(getContext(), checkedId == R.id.hd_chip);
+            }
             if (listener != null) {
                 listener.onQualityChanged(checkedId == R.id.hd_chip);
             }
