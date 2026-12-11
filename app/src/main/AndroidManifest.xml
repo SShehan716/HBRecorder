@@ -57,6 +57,22 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
         
+        <!-- Quick Settings tile: start/stop recording from the notification shade -->
+        <service android:name=".RecordTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_record"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+            <!-- Active tile: MainActivity pushes state changes via requestListeningState -->
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+        </service>
+
         <!-- HBRecorder ScreenRecordService with proper foreground service type for Android 14+ -->
         <service android:name="com.hbisoft.hbrecorder.ScreenRecordService"
             android:exported="false"

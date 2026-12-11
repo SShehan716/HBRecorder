@@ -276,6 +276,37 @@ public class AdvancedSettingsFragment extends Fragment {
         ArrayAdapter<String> audioSourceAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_dropdown_item_1line, audioSources);
         audioSourceDropdown.setAdapter(audioSourceAdapter);
         audioSourceDropdown.setText(audioSources[0], false);
+
+        restoreSavedSelections();
+    }
+
+    /**
+     * Put the user's previously saved choices back into the dropdowns. Values the
+     * device no longer supports are skipped, leaving the detected default.
+     */
+    private void restoreSavedSelections() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(requireContext());
+        // Defaults (nothing saved yet) match RecordingSettings' fallbacks rather than
+        // the first list item, which can be 480p / 2 Mbps / MPEG_2_TS.
+        restore(encoderDropdown, prefs.getString(RecordingSettings.KEY_ADV_ENCODER, "H.264 (Best Compatibility)"));
+        restore(resolutionDropdown, prefs.getString(RecordingSettings.KEY_ADV_RESOLUTION, "720p"));
+        restore(framerateDropdown, prefs.getString(RecordingSettings.KEY_ADV_FRAMERATE, "30"));
+        restore(bitrateDropdown, prefs.getString(RecordingSettings.KEY_ADV_BITRATE, "4 Mbps"));
+        restore(outputFormatDropdown, prefs.getString(RecordingSettings.KEY_ADV_OUTPUT_FORMAT, "MP4 (Best Quality)"));
+        restore(audioSourceDropdown, prefs.getString(RecordingSettings.KEY_ADV_AUDIO_SOURCE, null));
+        // Persist what is shown, so a recording (including one from the tile)
+        // uses exactly the values on screen even if the user never touched them.
+        saveSettings();
+    }
+
+    private static void restore(AutoCompleteTextView dropdown, @Nullable String saved) {
+        if (saved == null || dropdown.getAdapter() == null) return;
+        for (int i = 0; i < dropdown.getAdapter().getCount(); i++) {
+            if (saved.equals(String.valueOf(dropdown.getAdapter().getItem(i)))) {
+                dropdown.setText(saved, false);
+                return;
+            }
+        }
     }
 
     private void setupListeners() {
@@ -304,6 +335,7 @@ public class AdvancedSettingsFragment extends Fragment {
                 } else {
                     LogUtils.e("AdvancedSettingsFragment", "Invalid resolution format: " + resolution);
                 }
+                saveSettings();
                 notifySettingsChanged();
             }
         });
@@ -312,6 +344,7 @@ public class AdvancedSettingsFragment extends Fragment {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP && hbRecorder != null) {
                 String framerate = framerateDropdown.getText().toString();
                 hbRecorder.setVideoFrameRate(Integer.parseInt(framerate));
+                saveSettings();
                 notifySettingsChanged();
             }
         });
@@ -321,6 +354,7 @@ public class AdvancedSettingsFragment extends Fragment {
                 String bitrate = bitrateDropdown.getText().toString();
                 int bitrateValue = Integer.parseInt(bitrate.split(" ")[0]) * 1000000;
                 hbRecorder.setVideoBitrate(bitrateValue);
+                saveSettings();
                 notifySettingsChanged();
             }
         });
@@ -333,6 +367,7 @@ public class AdvancedSettingsFragment extends Fragment {
                 if (BuildConfig.DEBUG) {
                     LogUtils.d("AdvancedSettingsFragment", "Output format set to: " + userFriendlyFormat + " (technical: " + technicalFormat + ")");
                 }
+                saveSettings();
                 notifySettingsChanged();
             }
         });

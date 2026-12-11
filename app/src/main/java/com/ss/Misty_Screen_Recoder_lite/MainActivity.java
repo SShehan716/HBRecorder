@@ -145,6 +145,10 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
 
     private boolean hasRetriedWithDefaults = false;
 
+    // True while a Quick Settings tile start is in flight: once recording
+    // starts we move the task back so the user returns to their game.
+    private boolean moveToBackOnStart = false;
+
     // Receives pause/resume/stop commands from the floating dock overlay
     private android.content.BroadcastReceiver dockCommandReceiver;
 
@@ -166,8 +170,16 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
         
         setContentView(R.layout.activity_main);
 
-        requestAllPermissions();
-        requestNotificationPermission();
+        // Launched from the Quick Settings tile with everything already granted:
+        // skip the permission/overlay prompts and go straight to the consent dialog.
+        boolean tileAutoStart = isTileStartIntent(getIntent()) && hasTileStartPermissions();
+        if (isTileStartIntent(getIntent()) && !tileAutoStart) {
+            showLongToast(getString(R.string.tile_needs_permissions));
+        }
+        if (!tileAutoStart) {
+            requestAllPermissions();
+            requestNotificationPermission();
+        }
         initViews();
         setupDropdowns();
         setOnClickListeners();
@@ -242,9 +254,26 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
 
         // Set up fragments
         setupFragments();
-        
-        // Check overlay permission on app start
-        checkOverlayPermissionOnStart();
+
+        // Reopen on the tab the user last used, and remember tab changes so the
+        // tile records with the same Quick/Advanced choice.
+        if (RecordingSettings.MODE_ADVANCED.equals(RecordingSettings.getMode(this))) {
+            viewPager.setCurrentItem(1, false);
+        }
+        viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override
+            public void onPageSelected(int position) {
+                RecordingSettings.setMode(MainActivity.this, position == 1
+                        ? RecordingSettings.MODE_ADVANCED : RecordingSettings.MODE_QUICK);
+            }
+        });
+
+        if (tileAutoStart) {
+            startFromTile();
+        } else if (!isTileStartIntent(getIntent())) {
+            // Check overlay permission on app start
+            checkOverlayPermissionOnStart();
+        }
         
 
 
@@ -252,6 +281,49 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
         if (BuildConfig.DEBUG) {
             LogUtils.d("MainActivity", "Codec initialization completed");
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (isTileStartIntent(intent)) {
+            if (hasTileStartPermissions()) {
+                startFromTile();
+            } else {
+                showLongToast(getString(R.string.tile_needs_permissions));
+                requestAllPermissions();
+            }
+        }
+    }
+
+    private static boolean isTileStartIntent(@Nullable Intent intent) {
+        return intent != null && RecordTileService.ACTION_START_FROM_TILE.equals(intent.getAction());
+    }
+
+    /** Runtime permissions a tile start needs without stopping to ask. */
+    private boolean hasTileStartPermissions() {
+        boolean audioOn = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(RecordingSettings.KEY_AUDIO_ENABLED, true);
+        if (audioOn && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            return false;
+        }
+        return true;
+    }
+
+    /** Tile tap: show the system consent dialog, then record with saved settings. */
+    private void startFromTile() {
+        if (hbRecorder == null || hbRecorder.isBusyRecording() || isStopPending) {
+            return;
+        }
+        moveToBackOnStart = true;
+        startRecordingScreen();
     }
 
     private void requestNotificationPermission() {
@@ -946,13 +1018,19 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
     //Called when recording starts
     @Override
     public void HBRecorderOnStart() {
-        LogUtils.e("HBRecorder", "HBRecorderOnStart called");
+        LogUtils.d("HBRecorder", "HBRecorderOnStart called");
+        RecordTileService.requestUpdate(this, true);
+        if (moveToBackOnStart) {
+            moveToBackOnStart = false;
+            moveTaskToBack(true);
+        }
     }
 
     //Listener for when the recording is saved successfully
     //This will be called after the file was created
     @Override
     public void HBRecorderOnComplete() {
+        RecordTileService.requestUpdate(this, false);
         // Ensure UI updates happen on main thread
         runOnUiThread(() -> {
             synchronized (this) {
@@ -1005,6 +1083,8 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
     @Override
     public void HBRecorderOnError(int errorCode, String reason) {
         LogUtils.e("HBRecorderOnError", "Error code: " + errorCode + ", reason: " + reason);
+        moveToBackOnStart = false;
+        RecordTileService.requestUpdate(this, false);
         
         if (errorCode == SETTINGS_ERROR) {
             handleSettingsError(reason);
@@ -1318,104 +1398,8 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
         startbtn.setText(R.string.stop_recording);
     }
 
-    String output_format;
-    @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
-    // Example of how to set custom settings
-    private void customSettings() {
-        hbRecorder.setVideoEncoder("H264");
-        hbRecorder.setAudioSource(mapAudioSourceName(getSelectedAudioSourceName()));
-        hbRecorder.setOutputFormat("MPEG_4");
-        
-        // Get selected resolution
-        String selectedResolution = resolutionDropdown.getText().toString();
-        if (!selectedResolution.isEmpty()) {
-            try {
-                String[] dimensions = selectedResolution.split("x");
-                if (dimensions.length == 2 && !dimensions[0].isEmpty() && !dimensions[1].isEmpty()) {
-                    hbRecorder.setScreenDimensions(Integer.parseInt(dimensions[0]), Integer.parseInt(dimensions[1]));
-                } else {
-                    hbRecorder.setScreenDimensions(1280, 720); // Default fallback
-                }
-            } catch (NumberFormatException e) {
-                hbRecorder.setScreenDimensions(1280, 720); // Default fallback
-            }
-        } else {
-            hbRecorder.setScreenDimensions(1280, 720); // Default fallback
-        }
-
-        // Get selected framerate
-        String selectedFramerate = framerateDropdown.getText().toString();
-        if (!selectedFramerate.isEmpty()) {
-            try {
-                String[] parts = selectedFramerate.split(" ");
-                if (parts.length > 0 && !parts[0].isEmpty()) {
-                    int fps = Integer.parseInt(parts[0]);
-                    hbRecorder.setVideoFrameRate(fps);
-                } else {
-                    hbRecorder.setVideoFrameRate(30); // Default fallback
-                }
-            } catch (NumberFormatException e) {
-                hbRecorder.setVideoFrameRate(30); // Default fallback
-            }
-        } else {
-            hbRecorder.setVideoFrameRate(30); // Default fallback
-        }
-
-        // Get selected bitrate
-        String selectedBitrate = bitrateDropdown.getText().toString();
-        if (!selectedBitrate.isEmpty() && !selectedBitrate.equals("Auto")) {
-            try {
-                String[] parts = selectedBitrate.split(" ");
-                if (parts.length > 0 && !parts[0].isEmpty()) {
-                    int bitrate = Integer.parseInt(parts[0]) * 1000000;
-                    hbRecorder.setVideoBitrate(bitrate);
-                } else {
-                    hbRecorder.setVideoBitrate(4000000); // Default fallback
-                }
-            } catch (NumberFormatException e) {
-                hbRecorder.setVideoBitrate(4000000); // Default fallback
-            }
-        } else {
-            hbRecorder.setVideoBitrate(4000000); // Default fallback
-        }
-
-        hbRecorder.setAudioBitrate(128000);
-        hbRecorder.setAudioSamplingRate(44100);
-        hbRecorder.isAudioEnabled(isAudioEnabled);
-    }
-
-    /**
-     * The audio source the user picked — the Advanced tab dropdown wins, falling
-     * back to the saved preference so Quick-tab recordings honor it too.
-     */
-    private String getSelectedAudioSourceName() {
-        // The Advanced Settings fragment (the visible UI) saves its choice here
-        String fromFragment = PreferenceManager.getDefaultSharedPreferences(this)
-                .getString("saved_audio_source", null);
-        if (fromFragment != null && !fromFragment.isEmpty()) {
-            return fromFragment;
-        }
-        if (audioSourceDropdown != null && audioSourceDropdown.getText() != null
-                && !audioSourceDropdown.getText().toString().isEmpty()) {
-            return audioSourceDropdown.getText().toString();
-        }
-        SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
-        return prefs.getString(KEY_AUDIO_SOURCE, "Microphone");
-    }
-
-    //Get/Set the selected settings
-    @RequiresApi(api = Build.VERSION_CODES.LOLLIPOP)
-    private void quickSettings() {
-        hbRecorder.setVideoEncoder("H264");
-        hbRecorder.setAudioSource(mapAudioSourceName(getSelectedAudioSourceName()));
-        hbRecorder.setOutputFormat("MPEG_4");
-        hbRecorder.setVideoFrameRate(30);
-        hbRecorder.setVideoBitrate(5120000);
-        hbRecorder.setAudioBitrate(128000);
-        hbRecorder.setAudioSamplingRate(44100);
-        hbRecorder.isAudioEnabled(isAudioEnabled);
-        hbRecorder.setScreenDimensions(wasHDSelected ? 1280 : 640, wasHDSelected ? 720 : 360);
-    }
+    // MIME type of the current recording, set by RecordingSettings.applyTo()
+    private String outputMimeType = "video/mp4";
 
     // Example of how to set the max file size
 
@@ -1530,17 +1514,28 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
         super.onActivityResult(requestCode, resultCode, data);
             if (requestCode == SCREEN_RECORD_REQUEST_CODE) {
                 if (resultCode == RESULT_OK) {
-                // Apply settings based on current tab before starting recording
-                applySettingsBasedOnCurrentTab();
-                
-                                    setOutputPath();
+                // Apply the saved quality. On a fallback retry, keep the safe
+                // values applyFallbackSettings() just set instead.
+                if (!hasRetriedWithDefaults) {
+                    applySavedRecordingSettings();
+                }
+
+                setOutputPath();
                 hbRecorder.startScreenRecording(data, resultCode);
             startbtn.setText(R.string.stop_recording);
-            
-            // Check current system permission status and start floating dock
-            checkAndStartFloatingDock();
+
+            // Tile-started recordings are controlled from the shade, so no
+            // floating bubble (the user asked to record without one).
+            if (!moveToBackOnStart) {
+                checkAndStartFloatingDock();
+            }
             } else {
                     startbtn.setText(R.string.start_recording);
+                    if (moveToBackOnStart) {
+                        // User cancelled the consent dialog: return them to their app
+                        moveToBackOnStart = false;
+                        moveTaskToBack(true);
+                    }
                 }
         } else if (requestCode == OVERLAY_PERMISSION_REQUEST_CODE) {
             // User returned from overlay permission screen - check if permission was granted
@@ -1567,20 +1562,12 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
     }
 
     /**
-     * Apply settings based on which tab is currently active
+     * Apply the user's saved quality (Quick or Advanced, whichever tab was last
+     * used) to the recorder. Shared with the Quick Settings tile flow.
      */
-    private void applySettingsBasedOnCurrentTab() {
-        int currentTab = viewPager.getCurrentItem();
-        
-        if (currentTab == 0) {
-            // Quick Settings tab is active
-            LogUtils.d("MainActivity", "Applying Quick Settings");
-            quickSettings();
-            } else {
-            // Advanced Settings tab is active
-            LogUtils.d("MainActivity", "Applying Advanced Settings");
-            customSettings();
-        }
+    private void applySavedRecordingSettings() {
+        outputMimeType = RecordingSettings.applyTo(this, hbRecorder);
+        LogUtils.d("MainActivity", "Applied saved " + RecordingSettings.getMode(this) + " settings");
     }
 
     //For Android 10> we will pass a Uri to HBRecorder
@@ -1599,11 +1586,7 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
             contentValues.put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/" + "HBRecorder");
             contentValues.put(MediaStore.Video.Media.TITLE, filename);
             contentValues.put(MediaStore.MediaColumns.DISPLAY_NAME, filename);
-            if (output_format != null) {
-                contentValues.put(MediaStore.MediaColumns.MIME_TYPE, getMimeTypeForOutputFormat(output_format));
-            }else {
-                contentValues.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
-            }
+            contentValues.put(MediaStore.MediaColumns.MIME_TYPE, outputMimeType);
             mUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, contentValues);
             //FILE NAME SHOULD BE THE SAME
             hbRecorder.setFileName(filename);
@@ -1612,32 +1595,6 @@ public class MainActivity extends AppCompatActivity implements HBRecorderListene
             createFolder();
             hbRecorder.setOutputPath(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES) +"/HBRecorder");
         }
-    }
-
-    // Passing the MIME_TYPE to ContentValues() depending on what output format was selected
-    // This is just to demonstrate for the demo app - more can be added
-    private String getMimeTypeForOutputFormat(String outputFormat) {
-        String mimetype = "video/mp4";
-        switch (outputFormat) {
-            // We do not know what the devices DEFAULT (0) is
-            // For the sake of this demo app we will set it to mp4
-            case "0":
-                mimetype = "video/mp4";
-                break;
-            case "1":
-                mimetype = "video/mp4";
-                break;
-            case "2":
-                mimetype = "video/3gpp";
-                break;
-            case "3":
-                mimetype = "video/webm";
-                break;
-            default:
-                mimetype = "video/mp4";
-                break;
-        }
-        return mimetype;
     }
 
     //Generate a timestamp to be used as a file name

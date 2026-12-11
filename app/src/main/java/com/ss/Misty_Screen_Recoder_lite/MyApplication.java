@@ -21,6 +21,12 @@ public class MyApplication extends Application {
         } else {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
         }
+
+        RecordingSettings.migrate(this);
+
+        // The Quick Settings tile is an "active" tile: it only refreshes when we ask.
+        // A fresh process means any earlier recording is gone, so resync it now.
+        RecordTileService.requestUpdate(this);
     }
     
     public static MyApplication getInstance() {

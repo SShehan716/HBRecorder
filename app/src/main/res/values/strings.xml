@@ -93,4 +93,12 @@
     <string name="trim_saved">Saved as %1$s</string>
     <string name="trim_failed">Trim failed: %1$s</string>
     <string name="trim_load_failed">Could not read this video</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_label">Misty Record</string>
+    <string name="tile_subtitle_idle">Tap to record</string>
+    <string name="tile_subtitle_recording">Recording · tap to stop</string>
+    <string name="tile_desc_start">Start screen recording</string>
+    <string name="tile_desc_stop">Stop screen recording</string>
+    <string name="tile_needs_permissions">Grant the requested permissions, then tap the tile again</string>
 </resources>
